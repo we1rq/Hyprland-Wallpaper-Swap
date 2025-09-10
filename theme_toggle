@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Start swww if it's not running
+pgrep -x swww-daemon >/dev/null 2>&1 || swww init
+
+# Paths to wallpapers
+WALL1="$HOME/Pictures/wallpaper/wp.jpg"
+WALL2="$HOME/Pictures/wallpaper/wpinv.png"
+WALL3="$HOME/Pictures/wallpaper/vall.png"
+
+# Resolve to absolute paths (handles symlinks too)
+W1="$(readlink -f "$WALL1" 2>/dev/null || printf '%s' "$WALL1")"
+W2="$(readlink -f "$WALL2" 2>/dev/null || printf '%s' "$WALL2")"
+W3="$(readlink -f "$WALL3" 2>/dev/null || printf '%s' "$WALL3")"
+
+# Extract the current image path exactly after "image: "
+CURRENT_RAW="$(swww query | sed -n 's/.*currently displaying: image: //p' | head -n1 | sed 's/[[:space:]]*$//')"
+CUR="$(readlink -f "$CURRENT_RAW" 2>/dev/null || printf '%s' "$CURRENT_RAW")"
+
+# Decide target wallpaper
+TARGET="$W1"
+if [[ "$CUR" == "$W1" ]]; then
+  TARGET="$W2"
+elif [[ "$CUR" == "$W2" ]]; then
+  TARGET="$W3"
+else
+  TARGET="$W1"
+fi
+
+# Switch with a short transition
+swww img "$TARGET" --transition-type any --transition-duration 1
+
+# Handle Eww widgets
+if [[ "$TARGET" == "$W3" ]]; then
+  # On vall.png → run widgets
+  ~/.config/eww/start-eww.sh
+else
+  # On other wallpapers → kill all widgets
+  eww kill || true
+fi
